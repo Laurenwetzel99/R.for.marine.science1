@@ -1,7 +1,7 @@
 ---
 title: "Workshop2"
 format: html
-editor:  
+author: "Lauren Wetzel"  
 ---
 
 ## Quarto
@@ -49,7 +49,7 @@ rm(list = ls())
 
 Packages needed
 
-```{r packages echo = FALSE}
+```{r, echo = FALSE}
 library(tidyverse) # Inc dplyr, ggplot2, lubridate etc
 library(readxl) # For reading in excel files
 ```
