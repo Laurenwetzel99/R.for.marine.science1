@@ -1,0 +1,261 @@
+---
+title: "Module 1"
+format: html
+---
+
+## Module 1
+
+```{r}
+##install.packages("here")
+```
+
+Load the primary data science framework and Excel import library
+
+```{r}
+library(tidyverse)
+library(readxl)
+library(readr) 
+
+```
+
+Practice data wrangling with Palmer Penguins
+
+```{r}
+library(palmerpenguins)
+data("penguins")
+```
+
+Examine the structure of the dataset - always do this when loading a new dataset!
+
+```{r}
+glimpse(penguins) # tidyverse version (from dplyr package)
+str(penguins) # base R version
+# Generate an exploratory summary matrix
+summary(penguins)
+```
+
+#Isolating attributes with select() \# Vertically slice specific morphometric variables by explicit name
+
+```{r}
+morphology_metrics <- select(penguins, species, bill_length_mm, bill_depth_mm, body_mass_g)
+glimpse(morphology_metrics)
+```
+
+```{r}
+# Retain a continuous block of attributes using the colon operator
+spatial_block <- select(penguins, species:island)
+# Remove the year variable while preserving all other columns
+clean_scientific_fields <- select(penguins, -year)
+```
+
+Sifting rows with filter() \# Isolate observations belonging to a single categorical target group
+
+```{r}
+adelie_cohort <- filter(penguins, species == "Adelie")
+```
+
+Sift out individuals using continuous numerical boundary thresholds \# Preserves only large penguins whose mass exceeds 4500 grams
+
+```{r}
+heavy_penguins <- filter(penguins, body_mass_g > 4500)
+```
+
+# Combine multiple conditional parameters across separate attributes
+
+# Preserves records matching Gentoo penguins sampled explicitly on Biscoe Island
+
+# 
+
+```{r}
+biscoe_gentoo <- filter(penguins, species == "Gentoo" & island == "Biscoe")
+```
+
+# Sift records matching multiple targeting flags within an explicit set
+
+```{r}
+sub_islands <- filter(penguins, island %in% c("Dream", "Torgersen"))
+
+```
+
+Ordering sequences with arrange() \# Sort penguins by ascending body mass (Default setting: Smallest mass first)
+
+```{r}
+lightest_first <- arrange(penguins, body_mass_g)
+
+```
+
+Sort penguins in descending sequence using the desc() function
+
+```{r}
+heaviest_first <- arrange(penguins, desc(body_mass_g))
+```
+
+Execute nested sorting criteria: Group by species, then sort by descending bill length
+
+```{r}
+stratified_morphology <- arrange(penguins, species, desc(bill_length_mm))
+
+```
+
+Introducing the Pipe (\|\>) #instead of penguins_subset \<- mutate(penguins, bill_ratio = bill_length_mm / bill_depth_mm) OR penguins_final \<- filter(penguins_subset, species == "Adelie") ##you can do :below
+
+```{r}
+penguins_final <- penguins |>
+  mutate(bill_ratio = bill_length_mm / bill_depth_mm) |>
+  filter(species == "Adelie")
+
+```
+
+Computing new attributes with mutate() \# Calculate a new morphological ratio in our environment
+
+```{r}
+penguin_ratios <- penguins  |> 
+  mutate(body_mass_kg = body_mass_g / 1000,   # Convert grams to kilograms
+         bill_ratio = bill_length_mm / bill_depth_mm  # Bill ratio
+  )
+```
+
+View your newly engineered variables appended to the far-right columns
+
+```{r}
+glimpse(penguin_ratios)
+```
+
+Data aggregation and ecological summarization \# Grouping our active memory penguins by species\
+
+```{r}
+grouped_penguins <- group_by(penguins, species)
+```
+
+Notice that the table looks identical, but metadata notes 'Groups: species \[3\]'
+
+```{r}
+print(grouped_penguins)
+```
+
+Collapsing the buckets into explicit summary metrics
+
+```{r}
+species_mass_summary <- summarise(grouped_penguins,
+                                  mean_mass_g = mean(body_mass_g)
+)
+print(species_mass_summary)
+```
+
+Missing Value Trap-- If a column contains even a single missing observation flag (NA), #any mathematical aggregation function (such as mean(), sd(), or sum()) will automatically return NA to protect you from miscalculating metrics on incomplete data. \# Overcoming the missing value trap using na.rm = TRUE
+
+```{r}
+biological_signal <- penguins %>%
+  group_by(species, sex) %>%
+  summarise(
+    sample_size = n(),                                     # Count total individuals per category
+    mean_mass_g = mean(body_mass_g, na.rm = TRUE),         # Calculate mean ignoring missing cells
+    sd_mass_g   = sd(body_mass_g, na.rm = TRUE)            # Standard deviation calculation
+  )
+
+print(biological_signal)
+```
+
+Summary Table: Pipe your data to group_by() and summarise() to calculate the mean body mass for each species and island. #Visualisation: Pipe the same dataset into ggplot() to create a boxplot of body_mass_g by species, with the island variable mapped to fill or facet_wrap().
+
+```{r}
+species_island_summary <- penguins |>
+  group_by(species, island) |>
+  summarise(
+    mean_body_mass = mean(body_mass_g, na.rm = TRUE)
+  )
+
+print(species_island_summary)
+```
+
+# 
+
+# Boxplot: body mass by species, filled by island
+
+```{r}
+penguins |>
+  ggplot(aes(x = species, y = body_mass_g, fill = island)) +
+  geom_boxplot() +
+  labs(
+    title = "Body Mass by Species and Island",
+    x = "Species",
+    y = "Body Mass (g)",
+    fill = "Island"
+  ) +
+  theme_minimal()
+  
+  ggsave("outputs/figures/body_mass_boxplot.png",
+         plot = last_plot(),
+         width = 120, height = 120,
+         units = "mm", dpi = 300)
+```
+
+```{r}
+## Visualizing Mean Trends with Uncertainty
+
+penguins |>
+  group_by(species, island) |>
+  summarise(
+    mean_mass = mean(body_mass_g, na.rm = TRUE),
+    sd_mass = sd(body_mass_g, na.rm = TRUE),
+    n = n(),
+    .groups = "drop"
+  ) |>
+  ggplot(aes(x = species, y = mean_mass, colour = island)) +
+  geom_point(size = 3) +
+  geom_errorbar(
+    aes(
+      ymin = mean_mass - sd_mass,
+      ymax = mean_mass + sd_mass
+    ),
+    width = 0.2
+  ) +
+  labs(
+    title = "Mean Body Mass by Species and Island",
+    subtitle = "Error bars represent standard deviation",
+    y = "Mean Body Mass (g)",
+    x = "Species",
+    colour = "Island"
+  ) +
+  theme_minimal()
+
+ggsave("outputs/figures/mean_body_mass.png",
+       plot = last_plot(),
+       width = 120, height = 120,
+       units = "mm", dpi = 300)
+```
+
+```{r}
+## Saving Work
+
+# Create output directories if they do not exist
+if (!dir.exists("outputs/figures")) {
+  dir.create("outputs/figures", recursive = TRUE)
+}
+
+if (!dir.exists("outputs/tables")) {
+  dir.create("outputs/tables", recursive = TRUE)
+}
+
+if (!dir.exists("Rdata")) {
+  dir.create("Rdata", recursive = TRUE)
+}
+
+# Save the species and island summary table
+write_csv(
+  species_island_summary,
+  "outputs/tables/species_island_summary.csv"
+)
+
+# Save the species and sex summary table
+write_csv(
+  biological_signal,
+  "outputs/tables/penguin_species_mass_summary.csv"
+)
+
+# Save the biological signal object
+saveRDS(
+  biological_signal,
+  "Rdata/penguin_species_mass_summary.rds"
+)
+```
